@@ -34,6 +34,7 @@ func New{{$decorator}} (base {{.Interface.Type}}, retryCount int, retryInterval 
         {{- if $method.AcceptsContext}}
           select {
           case <-ctx.Done():
+            err = ctx.Err()
             return
           case <-_ticker.C:
           }
