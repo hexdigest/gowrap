@@ -38,6 +38,7 @@ func (_d TestInterfaceWithRetry) F(ctx context.Context, a1 string, a2 ...string)
 	for _i := 0; _i < _d._retryCount && err != nil; _i++ {
 		select {
 		case <-ctx.Done():
+			err = ctx.Err()
 			return
 		case <-_ticker.C:
 		}
