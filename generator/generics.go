@@ -152,16 +152,27 @@ func getPrefix(t *ast.Ident, allTypes []*ast.TypeSpec, typesPrefix string) (pref
 }
 
 func buildGenericParamsString(typeStr string, genericTypes genericTypes, genericParams genericParams) string {
+	if argument, ok := bindGenericParams(genericTypes, genericParams)[typeStr]; ok {
+		return argument
+	}
+	return typeStr
+}
+
+func bindGenericParams(genericTypes genericTypes, genericParams genericParams) map[string]string {
+	if len(genericParams) == 0 {
+		return nil
+	}
+
+	bindings := make(map[string]string, len(genericParams))
 	i := 0
 	for _, genType := range genericTypes {
 		for _, name := range genType.Names {
-			if name == typeStr {
-				if len(genericParams) > i {
-					return genericParams[i].String()
-				}
+			if i == len(genericParams) {
+				return bindings
 			}
+			bindings[name] = genericParams[i].String()
 			i++
 		}
 	}
-	return typeStr
+	return bindings
 }

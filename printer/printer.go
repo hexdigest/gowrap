@@ -16,6 +16,15 @@ type Printer struct {
 	types       []*ast.TypeSpec
 	typesPrefix string
 	buf         *bytes.Buffer
+	typeArgs    map[string]string
+}
+
+// WithTypeArguments returns a printer that substitutes the given type parameters.
+func (p *Printer) WithTypeArguments(args map[string]string) *Printer {
+	specialized := *p
+	specialized.buf = new(bytes.Buffer)
+	specialized.typeArgs = args
+	return &specialized
 }
 
 // New returns Printer
@@ -134,6 +143,10 @@ func (p *Printer) printMap(mt *ast.MapType) (string, error) {
 var errUnexportedType = errors.New("unexported type")
 
 func (p *Printer) printIdent(i *ast.Ident) (string, error) {
+	if argument, ok := p.typeArgs[i.Name]; ok {
+		return argument, nil
+	}
+
 	for _, ts := range p.types {
 
 		if i.Name == ts.Name.Name {
