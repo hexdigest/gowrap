@@ -572,6 +572,9 @@ func processInterface(it *ast.InterfaceType, targetInput targetProcessInput) (me
 	methods = make(methodsList, len(it.Methods.List))
 
 	pr := printer.New(targetInput.fileSet, targetInput.types, targetInput.typesPrefix)
+	if len(targetInput.genericParams) > 0 {
+		pr = pr.WithTypeArguments(bindGenericParams(targetInput.genericTypes, targetInput.genericParams))
+	}
 
 	for _, field := range it.Methods.List {
 		var embeddedMethods methodsList
@@ -581,7 +584,7 @@ func processInterface(it *ast.InterfaceType, targetInput targetProcessInput) (me
 		case *ast.FuncType:
 			var method *Method
 
-			method, err = NewMethod(field.Names[0].Name, field, pr, targetInput.genericTypes, targetInput.genericParams)
+			method, err = NewMethod(field.Names[0].Name, field, pr, nil, nil)
 			if err == nil {
 				methods[field.Names[0].Name] = *method
 				continue

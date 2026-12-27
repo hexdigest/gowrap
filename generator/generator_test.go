@@ -3,6 +3,7 @@ package generator
 import (
 	"bytes"
 	"go/ast"
+	"go/parser"
 	"go/token"
 	"io"
 	"testing"
@@ -17,6 +18,47 @@ import (
 
 	"github.com/hexdigest/gowrap/pkg"
 )
+
+func TestProcessInterfaceSubstitutesEmbeddedTypeArguments(t *testing.T) {
+	fs := token.NewFileSet()
+	file, err := parser.ParseFile(fs, "fixture.go", `package fixture
+type Pair[T any] struct{}
+type Maker[T any] interface {
+	MakeSlice(capacity int) []T
+	Combine(T []T, values map[string]*T) (chan T, Pair[T])
+	Field(value struct { T T })
+}
+type IntMaker interface { Maker[int] }
+type SliceMaker[V any] interface { Maker[[]V] }
+type IntSliceMaker interface { SliceMaker[int] }
+`, 0)
+	require.NoError(t, err)
+
+	input := processInput{
+		fileSet: fs,
+		astPackage: &pkg.Package{
+			Name:  "fixture",
+			Files: map[string]*ast.File{"fixture.go": file},
+		},
+		targetName: "IntMaker",
+	}
+	output, err := findTarget(input)
+	require.NoError(t, err)
+	methods := output.methods
+	require.Len(t, methods, 3)
+	assert.Equal(t, "[]int", methods["MakeSlice"].Results[0].Type)
+	assert.Equal(t, "T", methods["Combine"].Params[0].Name)
+	assert.Equal(t, "[]int", methods["Combine"].Params[0].Type)
+	assert.Equal(t, "map[string]*int", methods["Combine"].Params[1].Type)
+	assert.Equal(t, "chan int", methods["Combine"].Results[0].Type)
+	assert.Equal(t, "fixture.Pair[int]", methods["Combine"].Results[1].Type)
+	assert.Equal(t, "struct{\nT int\n}", methods["Field"].Params[0].Type)
+
+	input.targetName = "IntSliceMaker"
+	output, err = findTarget(input)
+	require.NoError(t, err)
+	assert.Equal(t, "[][]int", output.methods["MakeSlice"].Results[0].Type)
+}
 
 func Test_unquote(t *testing.T) {
 	tests := []struct {
